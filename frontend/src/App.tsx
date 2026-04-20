@@ -13,7 +13,6 @@ interface POI {
 import { VenueAssistant } from './components/VenueAssistant';
 
 function App() {
-  // ... existing state ...
   const [pois, setPois] = useState<POI[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

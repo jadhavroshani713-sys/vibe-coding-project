@@ -105,7 +105,7 @@ async def chat_with_assistant(request: ChatRequest):
         """
 
         model = genai.GenerativeModel(
-            model_name="gemini-1.5-flash",
+            model_name="gemini-flash-latest",
             system_instruction=system_instruction
         )
 
@@ -114,7 +114,14 @@ async def chat_with_assistant(request: ChatRequest):
 
     except Exception as e:
         print(f"Error in chat endpoint: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        # Return a more helpful error message to the frontend
+        error_msg = str(e)
+        if "429" in error_msg:
+            error_msg = "AI Assistant quota exceeded. Please try again in a moment."
+        elif "404" in error_msg:
+            error_msg = "AI model not found. Checked gemini-1.5-flash."
+        
+        raise HTTPException(status_code=500, detail=error_msg)
 
 if __name__ == "__main__":
     import uvicorn
