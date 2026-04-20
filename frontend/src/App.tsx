@@ -10,7 +10,10 @@ interface POI {
   recommendation?: string;
 }
 
+import { VenueAssistant } from './components/VenueAssistant';
+
 function App() {
+  // ... existing state ...
   const [pois, setPois] = useState<POI[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -106,6 +109,9 @@ function App() {
           </div>
         </section>
       </main>
+
+      {/* Floating AI Assistant */}
+      <VenueAssistant />
     </div>
   );
 }

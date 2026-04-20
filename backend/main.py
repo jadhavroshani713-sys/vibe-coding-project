@@ -1,6 +1,18 @@
-from fastapi import FastAPI
+import os
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from dotenv import load_dotenv
+import google.generativeai as genai
+
+load_dotenv()
+
+# Configure Gemini
+GENAI_API_KEY = os.getenv("GOOGLE_API_KEY")
+if GENAI_API_KEY:
+    genai.configure(api_key=GENAI_API_KEY)
+else:
+    print("WARNING: GOOGLE_API_KEY not found in environment. Chat features will be disabled.")
 
 app = FastAPI(
     title="VenueX API",
@@ -25,16 +37,10 @@ class POIStatus(BaseModel):
     status: str # 'clear', 'busy', 'crowded'
     recommendation: str | None = None
 
-@app.get("/")
-def read_root():
-    return {"message": "Welcome to the VenueX API. Live event systems are operational."}
+class ChatRequest(BaseModel):
+    message: str
 
-@app.get("/api/pois", response_model=list[POIStatus])
-def get_poi_statuses():
-    """
-    Mock endpoint returning live wait times for Points of Interest.
-    In production, this would read from Redis or Firebase Realtime DB.
-    """
+def get_mock_pois():
     return [
         {
             "id": "rt-north-1",
@@ -59,6 +65,56 @@ def get_poi_statuses():
             "recommendation": "Use East Gate (5 mins wait)"
         }
     ]
+
+@app.get("/")
+def read_root():
+    return {"message": "Welcome to the VenueX API. Live event systems are operational."}
+
+@app.get("/api/pois", response_model=list[POIStatus])
+def get_poi_statuses():
+    """
+    Mock endpoint returning live wait times for Points of Interest.
+    """
+    return get_mock_pois()
+
+@app.post("/api/chat")
+async def chat_with_assistant(request: ChatRequest):
+    """
+    FastAPI endpoint to chat with Gemini. 
+    It injects live POI data into the system prompt.
+    """
+    if not GENAI_API_KEY:
+        raise HTTPException(status_code=500, detail="Gemini API Key is not configured on the server.")
+
+    try:
+        # Fetch current POI data to give context to Gemini
+        poi_data = get_mock_pois()
+        
+        # Build a context-aware system prompt
+        system_instruction = f"""
+        You are 'VenueX Assistant', a helpful and professional stadium expert.
+        Your goal is to help fans have the best experience by navigating the venue efficiently.
+        
+        CURRENT VENUE STATUS:
+        {poi_data}
+        
+        INSTRUCTIONS:
+        - Use the live status data above to give specific advice (e.g., 'Go to Section 124 for food, it only has a 3-minute wait').
+        - Be concise, friendly, and helpful.
+        - If someone asks something unrelated to the venue, politely bring them back to stadium logistics.
+        """
+
+        model = genai.GenerativeModel(
+            model_name="gemini-1.5-flash",
+            system_instruction=system_instruction
+        )
+
+        response = model.generate_content(request.message)
+        return {"response": response.text}
+
+    except Exception as e:
+        print(f"Error in chat endpoint: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 if __name__ == "__main__":
     import uvicorn
